@@ -233,43 +233,81 @@ export default {
       this.singleFilePart.file = ''
       console.log("单文件分片上传->移除选中的文件：", this.singleFilePart.file)
     },
-    singleFilePartUpload() {
+    async singleFilePartUpload() {
       let url = this.urlPrefix + "/fileUpload/singleFilePartUpload";
-      let partSize = 8; //MB
-      let exeCount = 1;
+      let partSize = 8; // MB
+      let concurrency = 4; // 并发数限制（同时最多发4个请求）
+      
       this.singleFilePart.fileUid = this.singleFilePart.file.uid
-      this.singleFilePart.partNum = Math.ceil(this.singleFilePart.file.size / 1024 / 1024 / partSize) // 8MB一片
-      for (let i = 0; i < this.singleFilePart.partNum; i++) {
-        var fileParam = new FormData();
-        fileParam.append('filePart', this.singleFilePart.file.raw.slice(i * 1024 * 1024 * partSize, (i + 1) * 1024 * 1024 * partSize))
-        fileParam.append('partIndex', i)
-        fileParam.append('partNum', this.singleFilePart.partNum)
-        fileParam.append('fileName', this.singleFilePart.fileName)
-        fileParam.append('fileUid', this.singleFilePart.fileUid)
-
-        this.$upFile(url, fileParam, null, resp => {
-          let res = resp.data;
-          //判断最后一个分片文件传完之后，后台检验文件上传情况
-
-          this.singlePartFileProgress = (100 / (this.singleFilePart.partNum)) * exeCount;
-              exeCount++;
-
+      this.singleFilePart.partNum = Math.ceil(this.singleFilePart.file.size / 1024 / 1024 / partSize)
+      
+      let uploadedCount = 0;
+      let currentIndex = 0;
+      const totalParts = this.singleFilePart.partNum;
+      
+      console.log(`开始上传，总分片数: ${totalParts}，并发数: ${concurrency}`);
+      
+      // 上传单个分片的函数
+      const uploadPart = async (partIndex) => {
+        const fileParam = new FormData();
+        fileParam.append('filePart', this.singleFilePart.file.raw.slice(
+          partIndex * 1024 * 1024 * partSize, 
+          (partIndex + 1) * 1024 * 1024 * partSize
+        ));
+        fileParam.append('partIndex', partIndex);
+        fileParam.append('partNum', totalParts);
+        fileParam.append('fileName', this.singleFilePart.fileName);
+        fileParam.append('fileUid', this.singleFilePart.fileUid);
+        
+        try {
+          const resp = await this.$upFileAsync(url, fileParam);
+          const res = resp.data;
+          
+          uploadedCount++;
+          this.singlePartFileProgress = Math.floor((uploadedCount / totalParts) * 100);
+          
           if (res.code === 200) {
-            if (i == res.msg) {
-              var info = '当前分片 ' + i + ' 上传成功！' + ';返回的分片是 ' + res.msg
-              console.log(info)
-            } else {
-              var info = '当前分片 ' + i + ' 上传失败！' + ';返回的分片是 ' + res.msg
-              console.log(info)
-            }
-            if (res.msg == this.singleFilePart.partNum - 1) {
-              this.singlePartFileProgress = 100
-              this.$message.success('单文件分片上传完成')
+            // 每100个分片打印一次
+            if (uploadedCount % 100 === 0 || uploadedCount === totalParts) {
+              console.log(`上传进度: ${uploadedCount}/${totalParts} (${this.singlePartFileProgress}%)`);
             }
           } else {
-            this.$message.error(res.msg)
+            console.error(`分片 ${partIndex} 上传失败:`, res.msg);
           }
-        })
+          
+          return res;
+        } catch (error) {
+          console.error(`分片 ${partIndex} 上传异常:`, error);
+          throw error;
+        }
+      };
+      
+      // 并发控制：同时最多运行 concurrency 个请求
+      const runWithConcurrency = async () => {
+        const executing = new Set();
+        
+        for (let i = 0; i < totalParts; i++) {
+          const promise = uploadPart(i).finally(() => executing.delete(promise));
+          executing.add(promise);
+          
+          // 当并发数达到限制时，等待其中一个完成
+          if (executing.size >= concurrency) {
+            await Promise.race(executing);
+          }
+        }
+        
+        // 等待所有剩余的请求完成
+        await Promise.all(executing);
+      };
+      
+      try {
+        await runWithConcurrency();
+        this.singlePartFileProgress = 100;
+        this.$message.success('单文件分片上传完成');
+        console.log('所有分片上传完成！');
+      } catch (error) {
+        this.$message.error('上传过程中出现错误');
+        console.error('上传失败:', error);
       }
     },
     // 下面多文件分片上传的一些方法

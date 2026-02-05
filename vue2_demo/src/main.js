@@ -78,8 +78,8 @@ Vue.prototype.$downFile = function(url, data, header, callback){//这就相当�
   }).catch(error => {})
 }
 
-//用来文件上传的
-Vue.prototype.$upFile = function(url, data, header, callback){//这就相当于在Vue类库中添加了一个$get()方法
+//用来文件上传的（回调方式）
+Vue.prototype.$upFile = function(url, data, header, callback){
   let token = {
     'Content-Type': 'multipart/form-data'
   }
@@ -87,7 +87,7 @@ Vue.prototype.$upFile = function(url, data, header, callback){//这就相当于�
   axios({
     url: url,
     method: 'post',
-    data: data, //data表示参数在请求（body）中，后端可以通过流直接读取，SpringMvc可以使用RequestBody注解获取
+    data: data,
     headers: headers,
     dataType:"json"
   }).then(function (resp) {
@@ -95,6 +95,22 @@ Vue.prototype.$upFile = function(url, data, header, callback){//这就相当于�
       callback(resp)
     }
   }).catch(error => {})
+}
+
+//用来文件上传的（Promise方式，支持 async/await）
+Vue.prototype.$upFileAsync = function(url, data, header){
+  let token = {
+    'Content-Type': 'multipart/form-data'
+  }
+  let headers = Object.assign(token, header || {})
+  return axios({
+    url: url,
+    method: 'post',
+    data: data,
+    headers: headers,
+    dataType: "json",
+    timeout: 60000  // 60秒超时
+  })
 }
 
 /* eslint-disable no-new */

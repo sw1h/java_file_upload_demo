@@ -15,4 +15,5 @@ public class FileUploadServer {
     public static void main(String[] args) {
         SpringApplication.run(FileUploadServer.class, args);
     }
+
 }

@@ -1,5 +1,22 @@
+# 上传策略：按文件大小自动选择 single(单次) / chunk(分片) / resumable(断点续传)
+file:
+  upload:
+    single-max-size: 10485760   # 10MB，小于等于此值用单次上传
+    resumable-min-size: 52428800 # 50MB，大于等于此值用断点续传；中间用分片上传
+
 server:
   port: 8086
+  tomcat:
+    # 最大工作线程数（处理请求的线程）
+    max-threads: 500
+    # 最小空闲线程数
+    min-spare-threads: 50
+    # 最大连接数
+    max-connections: 10000
+    # 等待队列长度
+    accept-count: 500
+    # 连接超时时间（毫秒）
+    connection-timeout: 60000
 autoconfigure:
   isMinio: true
   isRedis: true
@@ -8,21 +25,26 @@ spring:
     multipart:
       max-file-size: 50000MB
       max-request-size: 50000MB
+      # 始终使用磁盘存储上传文件（避免内存问题）
+      file-size-threshold: 0
+      # 临时文件目录（确保有足够空间）
+      location: ${user.dir}/temp
   autoconfigure:
     exclude: org.redisson.spring.starter.RedissonAutoConfiguration
 
   redis:
     host: 127.0.0.1
     port: 6379
-    password:
+    username: root
+    password: 123456
     database: 0 # Redis数据库索引（默认为0）
     timeout: 10000 #连接超时时间（毫秒）
 minio:
   config:
     ip: 127.0.0.1 #ip地址
     port: 9000  #  端口号
-    accessKey: admin #  账号
-    secretKey: 12345678 #  密码
+    accessKey: minioadmin #  账号
+    secretKey: minioadmin #  密码
     secure: false #如果是true，则用的是https而不是http,默认值是true
     bucketName: "test"  # 桶的名字
     downloadDir: "/test"  #保存到本地的路径

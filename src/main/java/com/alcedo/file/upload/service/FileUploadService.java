@@ -31,4 +31,11 @@ public interface FileUploadService {
     ResultEntity<PointFileIndexVo> checkUploadFileIndex(PointFileIndexVo pointFileIndexVo);
 
     ResultEntity<String> singleFilePartPointUpload(MultipartFile filePart, String fileInfo);
+
+    /**
+     * 获取文件上传状态（用于诊断）
+     * @param fileUid 文件唯一标识
+     * @return 上传状态信息
+     */
+    java.util.Map<String, Object> getUploadStatus(String fileUid);
 }
